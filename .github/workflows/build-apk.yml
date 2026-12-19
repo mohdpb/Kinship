@@ -11,13 +11,15 @@ permissions:
 
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -25,25 +27,31 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Configure Android SDK
-        run: |
-          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> $GITHUB_ENV
-          echo "/usr/local/lib/android/sdk/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "/usr/local/lib/android/sdk/platform-tools" >> $GITHUB_PATH
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
 
       - name: Install Android SDK packages
         run: |
-          yes | sdkmanager --licenses
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Verify project archive
+        run: |
+          ls -lh Kinship_Mobile_Cloud_Build.zip
+          unzip -l Kinship_Mobile_Cloud_Build.zip | head -30
+
       - name: Extract project
-        run: unzip -q Kinship_Mobile_Cloud_Build.zip -d source
+        run: |
+          unzip -q Kinship_Mobile_Cloud_Build.zip -d source
+          test -f source/KinshipAndroid/settings.gradle.kts
+          test -f source/KinshipAndroid/app/build.gradle.kts
 
       - name: Build APK
         working-directory: source/KinshipAndroid
         run: |
-          gradle --no-daemon assembleDebug
+          gradle --no-daemon --stacktrace assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -51,3 +59,4 @@ jobs:
           name: Kinship-APK
           path: source/KinshipAndroid/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
